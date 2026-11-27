@@ -221,7 +221,10 @@ export function createStatChipsRow({ onChipClick, onStatusOrderChange, onClearAl
       },
     }, [el('span', { className: 'stat-chip-count', text: String(count) }), el('span', { className: 'stat-chip-label', text: label })]);
 
-    if (selected) chip.classList.add('selected');
+    if (selected) {
+      chip.classList.add('selected');
+      chip.querySelector('.stat-chip-count').append(el('span', { className: 'stat-chip-check', html: Icons.check() }));
+    }
     if (code) {
       chip.dataset.code = code;
       chip.dataset.tone = statusTone(code);

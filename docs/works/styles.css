@@ -380,6 +380,8 @@ button { font-family: inherit; }
 /* Ring in the chip's own tone (currentColor) so multi-selected chips stand out from unselected ones. */
 .stat-chip.selected { background: var(--accent-soft); color: var(--accent); border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
 .stat-chip.selected .stat-chip-label { font-weight: 700; }
+.stat-chip-count { display: inline-flex; align-items: center; gap: 4px; }
+.stat-chip-check svg { display: block; width: 16px; height: 16px; }
 .stat-chip.selected[data-tone='success'] { background: var(--tone-success-bg); color: var(--tone-success); }
 .stat-chip.selected[data-tone='warning'] { background: var(--tone-warning-bg); color: var(--tone-warning); }
 .stat-chip.selected[data-tone='danger'] { background: var(--tone-danger-bg); color: var(--tone-danger); }
