@@ -15,7 +15,7 @@ export function profileSubtitle(profile) {
 }
 
 export function profileAvatar(profile) {
-  return el('span', { className: 'profile-avatar', text: isAllProfile(profile) ? 'All' : profile.id.slice(0, 2) });
+  return el('span', { className: 'profile-avatar', text: isAllProfile(profile) ? 'All' : profile.id === 'Not Assigned' ? 'NA' : profile.id.slice(0, 2) });
 }
 
 export function showProfileSheet({ state, onSelect, onSetDefault }) {

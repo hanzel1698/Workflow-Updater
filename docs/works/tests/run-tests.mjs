@@ -936,6 +936,7 @@ test('bulk lists the roster, All, then ASE values the file has that the roster l
   assert.equal(count('ASE02'), 1);
   assert.equal(count('ALL'), 2, 'All covers the roster, not unassigned works');
   assert.equal(count('Not Assigned'), 1);
+  assert.equal(filterRowsForProfile(rows, profileById('Not Assigned')).length, 1);
 });
 
 test('bulk report: title date, works and file name for one engineer', () => {

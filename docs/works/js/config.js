@@ -35,12 +35,16 @@ export const PROFILES = [
 /** Engineer ids used when the All profile is active (RDO KKD rows for every configured engineer). */
 export const ENGINEER_PROFILE_IDS = new Set(PROFILES.map((p) => p.id));
 
+/** Works whose ASE column reads "Not Assigned". Kept off PROFILES so the All profile excludes them. */
+export const NOT_ASSIGNED_PROFILE = { id: 'Not Assigned', name: 'Not Assigned', email: '', scriptUrl: '' };
+
 export function selectableProfiles() {
-  return [ALL_PROFILE, ...PROFILES];
+  return [ALL_PROFILE, ...PROFILES, NOT_ASSIGNED_PROFILE];
 }
 
 export function profileById(id) {
   if (id === ALL_PROFILE_ID) return ALL_PROFILE;
+  if (id === NOT_ASSIGNED_PROFILE.id) return NOT_ASSIGNED_PROFILE;
   return PROFILES.find((p) => p.id === id) || PROFILES[0];
 }
 
