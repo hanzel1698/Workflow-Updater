@@ -58,7 +58,7 @@ the same way.
 | Filter result chip ("N of M works match your filters") | |
 | Clear-all-filters button | |
 | Engineer profile switcher, set-default star, active check | |
-| **Custom summary report** (table icon on wide screens, or from Export PDF) | Pick rows, columns and cells (count, sum of area, sum of floors) over the filtered works; tap a header to rename it; layout and names are remembered; prints / saves as PDF |
+| **Custom summary report** (table icon on wide screens, or from Export PDF) | Pick rows, columns and cells (count, sum of area, sum of floors) over the filtered works; tap a header to rename it, drag its grip (or arrow keys) to move a row or column; layout, names and order are remembered; prints / saves as PDF |
 | Read-only work detail: Overview, Approvals, Building, Timeline, Remarks, Additional Information | Unknown sheet columns still surface under Additional Information |
 | Sheet dates shown as `DD/MM/YYYY` in Asia/Kolkata | ISO instants are converted before the date is read, so the day never slips |
 | Export grouped **A3 landscape PDF** report, named after the engineer | The report is rendered into the page behind a print stylesheet, then `window.print()` → "Save as PDF". Not an iframe: a 0×0 iframe is never laid out and prints blank |
