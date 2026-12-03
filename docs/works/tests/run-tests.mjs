@@ -1000,6 +1000,11 @@ test('custom report counts works by engineer and status, in chip order, with ren
   assert.deepEqual(moved.rows.map((r) => r.value), ['ASE02', 'ASE01'], 'dragged order wins; unlisted values follow');
   assert.deepEqual(moved.columns.map((c) => c.value), ['01', '04']);
 
+  const trimmed = buildPivot(list, { ...config, hidden: { ase: ['ASE02'], status: ['04'] } });
+  assert.deepEqual(trimmed.rows.map((r) => [r.value, r.values]), [['ASE01', [2]]]);
+  assert.equal(trimmed.grandTotal, 2, 'totals leave hidden rows and columns out');
+  assert.deepEqual(trimmed.hidden.map((h) => h.key), ['ase:ASE02', 'status:04']);
+
   const areas = buildPivot(list, { rows: 'ase', cols: '', measure: 'area' });
   assert.deepEqual(areas.rows.map((r) => r.values), [[1050.5], [100]]);
 

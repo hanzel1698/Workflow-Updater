@@ -16,6 +16,7 @@ export function showCustomReportSheet({ works, statusOrder }) {
   const config = { ...DEFAULT_PIVOT_CONFIG, ...CustomReportPrefs.config };
   config.labels = { ...config.labels };
   config.order = { ...config.order };
+  config.hidden = { ...config.hidden };
   const save = () => {
     CustomReportPrefs.config = config;
   };
@@ -60,7 +61,7 @@ export function showCustomReportSheet({ works, statusOrder }) {
     el('label', { className: 'pivot-check' }, [totalsBox, ' Show totals']),
     el('p', {
       className: 'dialog-text',
-      text: `${works.length} works, as filtered on the main screen. Tap a header to rename it; drag its grip to move it.`,
+      text: `${works.length} works, as filtered on the main screen. Tap a header to rename it, drag its grip to move it, or × to hide it.`,
     }),
     caption,
     tableWrap,
@@ -154,6 +155,22 @@ export function showCustomReportSheet({ works, statusOrder }) {
     return handle;
   }
 
+  /** Hides (or with `show`, restores) one value of a field. */
+  function setHidden(field, value, show = false) {
+    const rest = (config.hidden[field] || []).filter((v) => v !== value);
+    config.hidden[field] = show ? rest : [...rest, value];
+    save();
+    render();
+  }
+
+  const hideButton = (field, item, what) =>
+    el('button', {
+      className: 'pivot-hide',
+      html: Icons.close(),
+      attrs: { type: 'button', 'aria-label': `Hide ${what} ${item.label}`, title: `Hide this ${what}` },
+      on: { click: () => setHidden(field, item.value) },
+    });
+
   function render() {
     const pivot = buildPivot(works, config, { statusOrder });
     caption.textContent = pivotTitle(config);
@@ -168,14 +185,22 @@ export function showCustomReportSheet({ works, statusOrder }) {
       el('thead', {}, el('tr', {}, [
         el('th', {}, editableText(pivot.corner)),
         ...pivot.columns.map((c, i) =>
-          el('th', { dataset: { col: i } }, [canMoveCols ? grip('cols', colValues, i) : null, editableText(c)]),
+          el('th', { dataset: { col: i } }, [
+            canMoveCols ? grip('cols', colValues, i) : null,
+            editableText(c),
+            canMoveCols ? hideButton(config.cols, c, 'column') : null,
+          ]),
         ),
         totalHead,
       ])),
       el('tbody', {}, [
         ...pivot.rows.map((row, i) =>
           el('tr', {}, [
-            el('th', { className: 'row-head', dataset: { row: i } }, [canMoveRows ? grip('rows', rowValues, i) : null, editableText(row)]),
+            el('th', { className: 'row-head', dataset: { row: i } }, [
+              canMoveRows ? grip('rows', rowValues, i) : null,
+              editableText(row),
+              canMoveRows ? hideButton(config.rows, row, 'row') : null,
+            ]),
             ...row.values.map(cell),
             config.totals ? cell(row.total) : null,
           ]),
@@ -191,14 +216,29 @@ export function showCustomReportSheet({ works, statusOrder }) {
     ]);
     clear(tableWrap);
     tableWrap.append(pivot.rows.length ? table : el('p', { className: 'dialog-text', text: 'No works to summarise.' }));
+    if (pivot.hidden.length) {
+      tableWrap.append(
+        el('div', { className: 'pivot-hidden' }, [
+          el('span', { className: 'text-field-label', text: 'Hidden (tap to show again):' }),
+          ...pivot.hidden.map((h) =>
+            el('button', {
+              className: 'pivot-hidden-chip',
+              text: `+ ${h.label}`,
+              attrs: { type: 'button', 'aria-label': `Show ${h.label} again` },
+              on: { click: () => setHidden(h.field, h.value, true) },
+            }),
+          ),
+        ]),
+      );
+    }
   }
 
   const footer = el('div', { className: 'sheet-footer' }, [
     el('button', {
       className: 'text-btn',
-      text: 'Reset names & order',
+      text: 'Reset layout',
       attrs: { type: 'button' },
-      on: { click: () => { config.labels = {}; config.order = {}; save(); render(); } },
+      on: { click: () => { config.labels = {}; config.order = {}; config.hidden = {}; save(); render(); } },
     }),
     el('button', {
       className: 'filled-btn',

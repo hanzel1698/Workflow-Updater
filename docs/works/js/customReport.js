@@ -37,6 +37,8 @@ export const DEFAULT_PIVOT_CONFIG = {
   labels: {},
   /** Field key -> values in the order the user dragged them into. */
   order: {},
+  /** Field key -> values left out of the table. */
+  hidden: {},
 };
 
 const BLANK = '(blank)';
@@ -82,6 +84,8 @@ export function buildPivot(works, config, { statusOrder } = {}) {
   const measure = measureByKey(config.measure);
   const labels = config.labels || {};
   const order = config.order || {};
+  const hidden = config.hidden || {};
+  const isHidden = (field, value) => Boolean(field) && (hidden[field.key] || []).includes(value);
   const label = (key, fallback) => (labels[key] ?? '').trim() || fallback;
 
   const cells = new Map(); // `${row}\u0000${col}` -> number
@@ -96,9 +100,16 @@ export function buildPivot(works, config, { statusOrder } = {}) {
     cells.set(key, (cells.get(key) || 0) + measure.value(work));
   }
 
-  const rowValues = orderedValues(rowSet, rowField.key, statusOrder, order[rowField.key]);
-  const colValues = colField ? orderedValues(colSet, colField.key, statusOrder, order[colField.key]) : [''];
+  const allRows = orderedValues(rowSet, rowField.key, statusOrder, order[rowField.key]);
+  const allCols = colField ? orderedValues(colSet, colField.key, statusOrder, order[colField.key]) : [''];
+  const rowValues = allRows.filter((r) => !isHidden(rowField, r));
+  const colValues = allCols.filter((c) => !isHidden(colField, c));
   const at = (r, c) => cells.get(`${r}\u0000${c}`) || 0;
+  const columnTotals = colValues.map((c) => sum(rowValues.map((r) => at(r, c))));
+  const hiddenItem = (field, value) => {
+    const key = `${field.key}:${value}`;
+    return { key, field: field.key, value, label: label(key, valueLabel(field.key, value)) };
+  };
 
   return {
     corner: { key: `corner:${rowField.key}`, label: label(`corner:${rowField.key}`, rowField.label) },
@@ -111,8 +122,13 @@ export function buildPivot(works, config, { statusOrder } = {}) {
       const values = colValues.map((c) => at(r, c));
       return { key, value: r, label: label(key, valueLabel(rowField.key, r)), values, total: sum(values) };
     }),
-    columnTotals: colValues.map((c) => sum(rowValues.map((r) => at(r, c)))),
-    grandTotal: sum([...cells.values()]),
+    columnTotals,
+    // Totals cover only what is shown, so a hidden row or column drops out of them too.
+    grandTotal: sum(columnTotals),
+    hidden: [
+      ...allRows.filter((r) => isHidden(rowField, r)).map((r) => hiddenItem(rowField, r)),
+      ...allCols.filter((c) => isHidden(colField, c)).map((c) => hiddenItem(colField, c)),
+    ],
   };
 }
 
