@@ -35,6 +35,8 @@ export const DEFAULT_PIVOT_CONFIG = {
   measure: 'count',
   totals: false,
   labels: {},
+  /** Field key -> values in the order the user dragged them into. */
+  order: {},
 };
 
 const BLANK = '(blank)';
@@ -52,14 +54,22 @@ function valueLabel(fieldKey, value) {
   return fieldKey === 'status' ? STATUS_SHORT_LABELS[value] || value : value;
 }
 
-/** Status values follow the user's chip order (as the main screen shows them); the rest sort A–Z. */
-function orderedValues(values, fieldKey, statusOrder) {
+/**
+ * Display order: the user's dragged order for this field when there is one, then (for values not in
+ * it) status values in the user's chip order and everything else A–Z, blanks last.
+ */
+function orderedValues(values, fieldKey, statusOrder, saved) {
   const list = [...values];
   if (fieldKey === 'status' && statusOrder) {
     const rank = (v) => (statusOrder.indexOf(v) === -1 ? 99 : statusOrder.indexOf(v));
-    return list.sort((a, b) => rank(a) - rank(b));
+    list.sort((a, b) => rank(a) - rank(b));
+  } else {
+    list.sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, undefined, { numeric: true })));
   }
-  return list.sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b, undefined, { numeric: true })));
+  if (!Array.isArray(saved)) return list;
+  const fallback = [...list];
+  const rank = (v) => (saved.includes(v) ? saved.indexOf(v) : saved.length + fallback.indexOf(v));
+  return list.sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -71,6 +81,7 @@ export function buildPivot(works, config, { statusOrder } = {}) {
   const colField = fieldByKey(config.cols);
   const measure = measureByKey(config.measure);
   const labels = config.labels || {};
+  const order = config.order || {};
   const label = (key, fallback) => (labels[key] ?? '').trim() || fallback;
 
   const cells = new Map(); // `${row}\u0000${col}` -> number
@@ -85,20 +96,20 @@ export function buildPivot(works, config, { statusOrder } = {}) {
     cells.set(key, (cells.get(key) || 0) + measure.value(work));
   }
 
-  const rowValues = orderedValues(rowSet, rowField.key, statusOrder);
-  const colValues = colField ? orderedValues(colSet, colField.key, statusOrder) : [''];
+  const rowValues = orderedValues(rowSet, rowField.key, statusOrder, order[rowField.key]);
+  const colValues = colField ? orderedValues(colSet, colField.key, statusOrder, order[colField.key]) : [''];
   const at = (r, c) => cells.get(`${r}\u0000${c}`) || 0;
 
   return {
     corner: { key: `corner:${rowField.key}`, label: label(`corner:${rowField.key}`, rowField.label) },
     columns: colValues.map((c) => {
       const key = colField ? `${colField.key}:${c}` : `measure:${measure.key}`;
-      return { key, label: label(key, colField ? valueLabel(colField.key, c) : measure.label) };
+      return { key, value: c, label: label(key, colField ? valueLabel(colField.key, c) : measure.label) };
     }),
     rows: rowValues.map((r) => {
       const key = `${rowField.key}:${r}`;
       const values = colValues.map((c) => at(r, c));
-      return { key, label: label(key, valueLabel(rowField.key, r)), values, total: sum(values) };
+      return { key, value: r, label: label(key, valueLabel(rowField.key, r)), values, total: sum(values) };
     }),
     columnTotals: colValues.map((c) => sum(rowValues.map((r) => at(r, c)))),
     grandTotal: sum([...cells.values()]),

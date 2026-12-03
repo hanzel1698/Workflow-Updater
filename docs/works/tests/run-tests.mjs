@@ -996,6 +996,10 @@ test('custom report counts works by engineer and status, in chip order, with ren
   assert.equal(pivot.grandTotal, 4);
   assert.equal(formatCell(0), '-');
 
+  const moved = buildPivot(list, { ...config, order: { ase: ['ASE02'], status: ['01', '04'] } }, { statusOrder: ['04', '01'] });
+  assert.deepEqual(moved.rows.map((r) => r.value), ['ASE02', 'ASE01'], 'dragged order wins; unlisted values follow');
+  assert.deepEqual(moved.columns.map((c) => c.value), ['01', '04']);
+
   const areas = buildPivot(list, { rows: 'ase', cols: '', measure: 'area' });
   assert.deepEqual(areas.rows.map((r) => r.values), [[1050.5], [100]]);
 

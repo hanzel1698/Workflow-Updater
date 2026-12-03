@@ -5,7 +5,9 @@
 
 import { DEFAULT_PIVOT_CONFIG, PIVOT_FIELDS, PIVOT_MEASURES, buildPivot, buildPivotHtml, formatCell, pivotTitle } from '../customReport.js';
 import { CustomReportPrefs } from '../prefs.js';
+import { move } from '../chipOrder.js';
 import { clear, el } from './dom.js';
+import { Icons } from './icons.js';
 import { openBottomSheet } from './sheet.js';
 import { printReport } from './pdfExport.js';
 import { showToast } from './toast.js';
@@ -13,6 +15,7 @@ import { showToast } from './toast.js';
 export function showCustomReportSheet({ works, statusOrder }) {
   const config = { ...DEFAULT_PIVOT_CONFIG, ...CustomReportPrefs.config };
   config.labels = { ...config.labels };
+  config.order = { ...config.order };
   const save = () => {
     CustomReportPrefs.config = config;
   };
@@ -57,16 +60,16 @@ export function showCustomReportSheet({ works, statusOrder }) {
     el('label', { className: 'pivot-check' }, [totalsBox, ' Show totals']),
     el('p', {
       className: 'dialog-text',
-      text: `${works.length} works, as filtered on the main screen. Tap any header to rename it.`,
+      text: `${works.length} works, as filtered on the main screen. Tap a header to rename it; drag its grip to move it.`,
     }),
     caption,
     tableWrap,
   ]);
 
-  /** A header cell the user can retype; the new text is remembered for that value. */
-  const editable = (tag, { key, label }, className = '') =>
-    el(tag, {
-      className,
+  /** Header text the user can retype; the new text is remembered for that value. */
+  const editableText = ({ key, label }) =>
+    el('span', {
+      className: 'pivot-label',
       text: label,
       attrs: { contenteditable: 'true', spellcheck: 'false', title: 'Tap to rename' },
       on: {
@@ -88,17 +91,94 @@ export function showCustomReportSheet({ works, statusOrder }) {
       },
     });
 
+  /** Saves `values` (the shown order of one axis) with the item at `from` moved to `to`. */
+  function reorder(axis, values, from, to) {
+    if (to < 0 || to >= values.length || from === to) return;
+    config.order[config[axis]] = move(values, from, to);
+    save();
+    render();
+  }
+
+  /**
+   * A grip that moves its row or column: drag it onto another header, or use the arrow keys.
+   * Pointer events with `touch-action: none` on the grip, so it drags on touch without a long press.
+   */
+  function grip(axis, values, index) {
+    const keys = axis === 'cols' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown'];
+    const selector = axis === 'cols' ? '[data-col]' : '[data-row]';
+    const indexOf = (node) => Number(axis === 'cols' ? node.dataset.col : node.dataset.row);
+    let target = null;
+    const mark = (node) => {
+      tableWrap.querySelectorAll('.drop-target').forEach((n) => n.classList.remove('drop-target'));
+      target = node;
+      if (node) node.classList.add('drop-target');
+    };
+    const handle = el('button', {
+      className: 'pivot-grip',
+      html: Icons.dragHandle(),
+      attrs: {
+        type: 'button',
+        'aria-label': `Move ${axis === 'cols' ? 'column' : 'row'}: drag, or use the arrow keys`,
+        title: 'Drag to move',
+        'data-grip': `${axis}:${index}`,
+      },
+      on: {
+        pointerdown: (event) => {
+          handle.setPointerCapture(event.pointerId);
+          handle.closest('th').classList.add('dragging');
+        },
+        pointermove: (event) => {
+          if (!handle.hasPointerCapture(event.pointerId)) return;
+          const over = document.elementFromPoint(event.clientX, event.clientY)?.closest(selector);
+          mark(over && tableWrap.contains(over) ? over : null);
+        },
+        pointerup: () => {
+          const to = target ? indexOf(target) : index;
+          mark(null);
+          handle.closest('th').classList.remove('dragging');
+          reorder(axis, values, index, to);
+        },
+        pointercancel: () => {
+          mark(null);
+          handle.closest('th').classList.remove('dragging');
+        },
+        keydown: (event) => {
+          const step = event.key === keys[0] ? -1 : event.key === keys[1] ? 1 : 0;
+          if (!step) return;
+          event.preventDefault();
+          reorder(axis, values, index, index + step);
+          tableWrap.querySelector(`[data-grip="${axis}:${index + step}"]`)?.focus();
+        },
+      },
+    });
+    return handle;
+  }
+
   function render() {
     const pivot = buildPivot(works, config, { statusOrder });
     caption.textContent = pivotTitle(config);
     const cell = (n) => el('td', { text: formatCell(n) });
     const totalHead = config.totals ? el('th', { text: 'Total' }) : null;
+    const colValues = pivot.columns.map((c) => c.value);
+    const rowValues = pivot.rows.map((r) => r.value);
+    const canMoveCols = Boolean(config.cols) && colValues.length > 1;
+    const canMoveRows = rowValues.length > 1;
 
     const table = el('table', { className: 'pivot-table' }, [
-      el('thead', {}, el('tr', {}, [editable('th', pivot.corner), ...pivot.columns.map((c) => editable('th', c)), totalHead])),
+      el('thead', {}, el('tr', {}, [
+        el('th', {}, editableText(pivot.corner)),
+        ...pivot.columns.map((c, i) =>
+          el('th', { dataset: { col: i } }, [canMoveCols ? grip('cols', colValues, i) : null, editableText(c)]),
+        ),
+        totalHead,
+      ])),
       el('tbody', {}, [
-        ...pivot.rows.map((row) =>
-          el('tr', {}, [editable('th', row, 'row-head'), ...row.values.map(cell), config.totals ? cell(row.total) : null]),
+        ...pivot.rows.map((row, i) =>
+          el('tr', {}, [
+            el('th', { className: 'row-head', dataset: { row: i } }, [canMoveRows ? grip('rows', rowValues, i) : null, editableText(row)]),
+            ...row.values.map(cell),
+            config.totals ? cell(row.total) : null,
+          ]),
         ),
         config.totals
           ? el('tr', { className: 'pivot-total' }, [
@@ -116,9 +196,9 @@ export function showCustomReportSheet({ works, statusOrder }) {
   const footer = el('div', { className: 'sheet-footer' }, [
     el('button', {
       className: 'text-btn',
-      text: 'Reset headers',
+      text: 'Reset names & order',
       attrs: { type: 'button' },
-      on: { click: () => { config.labels = {}; save(); render(); } },
+      on: { click: () => { config.labels = {}; config.order = {}; save(); render(); } },
     }),
     el('button', {
       className: 'filled-btn',
