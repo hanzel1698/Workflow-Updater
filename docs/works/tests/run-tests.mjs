@@ -28,6 +28,7 @@ import { parseWorkbook, readWorkflowRows } from '../js/excelImport.js';
 import { bulkEngineers, bulkReport, pdfFileName, suggestedEngineerName, titleDateFromInput } from '../js/bulkReports.js';
 import { hasUnsupportedCharacters, pdfText } from '../js/pdfDocument.js';
 import { createWorksViewModel } from '../js/viewmodel.js';
+import { buildPivot, buildPivotHtml, formatCell } from '../js/customReport.js';
 import { DESKTOP_MIN_WIDTH, applyDesktopLayout, isDesktopEnvironment } from '../js/ui/deviceLayout.js';
 
 const tests = [];
@@ -980,6 +981,27 @@ test('PDF text folds typographic punctuation and flags what Helvetica cannot dra
   model.groups[3].rows[0][9] = 'remark \u0d15';
   assert.equal(hasUnsupportedCharacters(model), true);
   assert.equal(hasUnsupportedCharacters(model), true, 'the check holds no state between calls');
+});
+
+/* ---------------- Custom summary report ---------------- */
+
+test('custom report counts works by engineer and status, in chip order, with renamed headers', () => {
+  const w = (ase, statusCode, area = '') => ({ ase, statusCode, area });
+  const list = [w('ASE02', '01', '100'), w('ASE01', '04', '50.5'), w('ASE01', '01'), w('ASE01', '01', '1,000')];
+  const config = { rows: 'ase', cols: 'status', measure: 'count', labels: { 'status:01': 'TGD ongoing' } };
+  const pivot = buildPivot(list, config, { statusOrder: ['04', '01'] });
+  assert.deepEqual(pivot.columns.map((c) => c.label), ['Detailed Ongoing', 'TGD ongoing']);
+  assert.deepEqual(pivot.rows.map((r) => [r.label, r.values]), [['ASE01', [1, 2]], ['ASE02', [0, 1]]]);
+  assert.deepEqual(pivot.columnTotals, [1, 3]);
+  assert.equal(pivot.grandTotal, 4);
+  assert.equal(formatCell(0), '-');
+
+  const areas = buildPivot(list, { rows: 'ase', cols: '', measure: 'area' });
+  assert.deepEqual(areas.rows.map((r) => r.values), [[1050.5], [100]]);
+
+  const html = buildPivotHtml(pivot, { ...config, title: 'Works <x>', totals: true }, '03-12-2026');
+  assert.match(html, /Works &lt;x&gt; as on 03-12-2026/);
+  assert.match(html, /<td class="center">-<\/td>/);
 });
 
 /* ---------------- Runner ---------------- */

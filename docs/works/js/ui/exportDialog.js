@@ -4,7 +4,7 @@ import { ALL_PROFILE_ID } from '../config.js';
 import { el } from './dom.js';
 import { openDialog } from './dialog.js';
 
-export function showExportPdfNameDialog({ designation, onConfirm, onBulk }) {
+export function showExportPdfNameDialog({ designation, onConfirm, onBulk, onCustom }) {
   const profileHint =
     designation === ALL_PROFILE_ID ? 'Report covers all RDO KKD engineers.' : `Profile: ${designation}`;
 
@@ -35,6 +35,19 @@ export function showExportPdfNameDialog({ designation, onConfirm, onBulk }) {
             click: () => {
               dialog.close();
               onBulk();
+            },
+          },
+        })
+      : null,
+    onCustom
+      ? el('button', {
+          className: 'link-btn export-bulk-link',
+          text: 'Need a summary table instead? Make a custom report',
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              dialog.close();
+              onCustom();
             },
           },
         })

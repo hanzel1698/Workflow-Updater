@@ -13,6 +13,7 @@ import { createFilterResultChip, createStatChipsRow } from './chips.js';
 import { showFilterSheet } from './filterSheet.js';
 import { profileDisplayName, showProfileSheet } from './profileSheet.js';
 import { showExportPdfNameDialog } from './exportDialog.js';
+import { showCustomReportSheet } from './customReportSheet.js';
 import { openDialog } from './dialog.js';
 import { jobNameFor, printReport } from './pdfExport.js';
 import { showToast } from './toast.js';
@@ -61,6 +62,13 @@ export function createMainScreen({ viewModel, onWorkClick, onOpenBulk }) {
       })
     : null;
 
+  // Wide screens only, like the Excel button; phones reach it from Export PDF.
+  const customReportButton = iconButton(Icons.tableChart(), {
+    label: 'Custom summary report',
+    className: 'wide-only',
+    onClick: openCustomReport,
+  });
+
   const appBar = el('header', { className: 'app-bar' }, [
     el('span', { className: 'brand-mark', html: Icons.apartment(), attrs: { 'aria-hidden': 'true' } }),
     el('div', { className: 'app-bar-titles' }, [
@@ -70,6 +78,7 @@ export function createMainScreen({ viewModel, onWorkClick, onOpenBulk }) {
     ]),
     el('div', { className: 'app-bar-actions' }, [
       createThemeToggle(),
+      customReportButton,
       bulkButton,
       profileButton,
       refreshButton,
@@ -135,7 +144,16 @@ export function createMainScreen({ viewModel, onWorkClick, onOpenBulk }) {
       designation: state.activeProfile.id,
       onConfirm: (engineerName) => exportPdf(engineerName),
       onBulk: onOpenBulk,
+      onCustom: openCustomReport,
     });
+  }
+
+  function openCustomReport() {
+    if (state.filteredWorks.length === 0) {
+      showToast('No works to summarise');
+      return;
+    }
+    showCustomReportSheet({ works: state.filteredWorks, statusOrder: state.statusChipOrder });
   }
 
   /** The sheet is still loading: offer the Excel route rather than a dead end. */

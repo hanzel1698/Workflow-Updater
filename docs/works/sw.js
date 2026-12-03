@@ -7,7 +7,7 @@
 // Namespaced because everything on this origin shares one cache storage, including what is left
 // of the retired dashboard at /app/. Each app must only ever reap its own generations.
 const CACHE_PREFIX = 'rdo-kkd-works-';
-const CACHE_NAME = `${CACHE_PREFIX}v11`;
+const CACHE_NAME = `${CACHE_PREFIX}v12`;
 
 const APP_SHELL = [
   './',
@@ -31,9 +31,11 @@ const APP_SHELL = [
   './js/cache.js',
   './js/repository.js',
   './js/report.js',
+  './js/customReport.js',
   './js/viewmodel.js',
   './js/ui/bulkScreen.js',
   './js/ui/chips.js',
+  './js/ui/customReportSheet.js',
   './js/ui/detailScreen.js',
   './js/ui/deviceLayout.js',
   './js/ui/dialog.js',

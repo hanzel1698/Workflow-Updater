@@ -119,3 +119,22 @@ export const BulkPrefs = {
     writeItem(KEY_BULK_SELECTED, JSON.stringify(value));
   },
 };
+
+const KEY_CUSTOM_REPORT = 'workflow_updater.custom_report';
+
+/** The custom summary report's last layout and renamed headers, remembered between visits. */
+export const CustomReportPrefs = {
+  /** Saved layout, or `null` before the report has ever been used. */
+  get config() {
+    try {
+      const parsed = JSON.parse(readItem(KEY_CUSTOM_REPORT) || 'null');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  },
+
+  set config(value) {
+    writeItem(KEY_CUSTOM_REPORT, JSON.stringify(value));
+  },
+};
